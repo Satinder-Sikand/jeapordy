@@ -1,73 +1,96 @@
-import type { GameConfig, QuestionBank } from "../assets/types/game";
+import type { GameConfig, QuestionBank } from '../types/game';
 
 export interface ValidationResult {
-    ok: boolean;
-    errors: string[];
-    warnings: string[];
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
 }
 
 export function requiredQuestionCount(config: GameConfig): number {
-    const regularQuestions = config.regularRounds * config.categoriesPerRound * config.questionsPerCategory;
-    const finalQuestion = config.includeFinal ? 1 : 0;
-    return regularQuestions + finalQuestion;
+  const regularQuestions =
+    config.regularRounds * config.categoriesPerRound * config.questionsPerCategory;
+  const finalQuestion = config.includeFinal ? 1 : 0;
+  return regularQuestions + finalQuestion;
 }
 
-export function validateQuestionBank(bank: QuestionBank): ValidationResult {
-    const errors: string[] = [];
-    const warnings: string[] = [];
-    const config = bank.config;
+export function validateBank(bank: QuestionBank): ValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const config = bank.config;
 
-    // Round count vs available rounds
-    if (bank.rounds.length < config.regularRounds) {
-        errors.push(`Not enough rounds. Required: ${config.regularRounds}, Provided: ${bank.rounds.length}.`);
+  if (bank.rounds.length < config.regularRounds) {
+    errors.push(
+      `Not enough rounds. Required: ${config.regularRounds}, Provided: ${bank.rounds.length}.`,
+    );
+  }
+
+  bank.rounds.slice(0, config.regularRounds).forEach((round) => {
+    if (round.categories.length < config.categoriesPerRound) {
+      errors.push(
+        `Round ${round.roundNumber} has insufficient categories. Required: ${config.categoriesPerRound}, Provided: ${round.categories.length}.`,
+      );
     }
 
-    // Per round category/question count
-    bank.rounds.forEach((round) => {
-        if (round.categories.length < config.categoriesPerRound) {
-            errors.push(`Round ${round.roundNumber} has insufficient categories. Required: ${config.categoriesPerRound}, Provided: ${round.categories.length}.`);
-        }
+    round.categories.forEach((category, cIdx) => {
+      const label = category.name.trim() || `Category ${cIdx + 1}`;
+      if (!category.name.trim()) {
+        warnings.push(`Round ${round.roundNumber}, ${label} has no name.`);
+      }
+      if (category.questions.length < config.questionsPerCategory) {
+        errors.push(
+          `Category "${label}" in Round ${round.roundNumber} has insufficient questions. Required: ${config.questionsPerCategory}, Provided: ${category.questions.length}.`,
+        );
+      }
 
-        const valuesSet = new Set<number>();
-        round.categories.forEach((category) => {
-            if (category.questions.length < config.questionsPerCategory) {
-                errors.push(`Category "${category.name}" in Round ${round.roundNumber} has insufficient questions. Required: ${config.questionsPerCategory}, Provided: ${category.questions.length}.`);
-            }
-            category.questions.forEach((question) => {
-                if (!question.question.trim()) {
-                    errors.push(`Question with ID "${question.id}" in Category "${category.name}" of Round ${round.roundNumber} has no question text.`);
-                }
-                if (!question.answer.trim()) {
-                    errors.push(`Question with ID "${question.id}" in Category "${category.name}" of Round ${round.roundNumber} has no answer text.`);
-                }
-                if (valuesSet.has(question.value)) {
-                    errors.push(`Duplicate question value ${question.value} found in Category "${category.name}" of Round ${round.roundNumber}.`);
-                }
-                valuesSet.add(question.value);
-            });
-        });
+      const valuesSet = new Set<number>();
+      category.questions.forEach((question) => {
+        if (!question.question.trim()) {
+          errors.push(
+            `Question "${question.id}" in "${label}" (Round ${round.roundNumber}) has no question text.`,
+          );
+        }
+        if (!question.answer.trim()) {
+          errors.push(
+            `Question "${question.id}" in "${label}" (Round ${round.roundNumber}) has no answer text.`,
+          );
+        }
+        if (valuesSet.has(question.value)) {
+          errors.push(
+            `Duplicate value $${question.value} in "${label}" (Round ${round.roundNumber}).`,
+          );
+        }
+        valuesSet.add(question.value);
+      });
     });
 
-    // Daily double count validation
     if (config.includeDailyDouble) {
-        bank.rounds.forEach((round) => {
-            const dailyDoubleCount = round.categories.reduce((count, category) => {
-                return count + category.questions.filter(q => q.dailyDouble).length;
-            }, 0);
-            if (dailyDoubleCount !== config.dailyDoublesPerRound) {
-                errors.push(`Round ${round.roundNumber} has ${dailyDoubleCount} daily doubles, but expected ${config.dailyDoublesPerRound}.`);
-            }
-        });
+      const dailyDoubleCount = round.categories.reduce(
+        (count, category) => count + category.questions.filter((q) => q.dailyDouble).length,
+        0,
+      );
+      if (dailyDoubleCount !== config.dailyDoublesPerRound) {
+        errors.push(
+          `Round ${round.roundNumber} has ${dailyDoubleCount} Daily Double(s), expected ${config.dailyDoublesPerRound}.`,
+        );
+      }
     }
+  });
 
-    // Final Jeopardy validation
-    if (config.includeFinal) {
-        if (!bank.finalJeapardy) {
-            errors.push("Final Jeopardy is enabled but no final jeopardy question is provided.");
-        } else if (!bank.finalJeapardy.question.trim() || !bank.finalJeapardy.answer.trim()) {
-            errors.push("Final Jeopardy question or answer is empty.");
-        }
+  if (config.includeFinal) {
+    if (!bank.finalJeopardy) {
+      errors.push('Final Jeopardy is enabled but no Final Jeopardy question is provided.');
+    } else {
+      if (!bank.finalJeopardy.category.trim()) {
+        warnings.push('Final Jeopardy category is empty.');
+      }
+      if (!bank.finalJeopardy.question.trim() || !bank.finalJeopardy.answer.trim()) {
+        errors.push('Final Jeopardy question or answer is empty.');
+      }
     }
+  }
 
-    return { ok: errors.length === 0, errors, warnings };
+  return { ok: errors.length === 0, errors, warnings };
 }
+
+/** Alias kept for compatibility with existing callers. */
+export const validateQuestionBank = validateBank;

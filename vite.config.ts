@@ -1,11 +1,11 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
 
-// https://vite.dev/config/
+// Relative base works for local dev, preview, and GitHub Pages regardless of repo name.
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
+  base: './',
   plugins: [react()],
-})
+  build: {
+    outDir: 'dist',
+  },
+});
