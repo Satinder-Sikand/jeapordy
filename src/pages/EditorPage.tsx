@@ -19,7 +19,8 @@ export function EditorPage() {
   const setEditingFocusQuestion = useGameStore((s) => s.setEditingFocusQuestion);
 
   const [activeRound, setActiveRound] = useState<1 | 2>(1);
-  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+  const [finalExpanded, setFinalExpanded] = useState(false);
   const [includeUsedExport, setIncludeUsedExport] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [ioError, setIoError] = useState<string | null>(null);
@@ -30,7 +31,9 @@ export function EditorPage() {
 
   useEffect(() => {
     if (!editingFocusQuestionId) return;
-    if (editingFocusQuestionId.startsWith('r2-')) {
+    if (bank.finalJeopardy?.id === editingFocusQuestionId) {
+      setFinalExpanded(true);
+    } else if (editingFocusQuestionId.startsWith('r2-')) {
       setActiveRound(2);
     } else if (editingFocusQuestionId.startsWith('r1-')) {
       setActiveRound(1);
@@ -39,7 +42,7 @@ export function EditorPage() {
     for (const r of bank.rounds) {
       for (const c of r.categories) {
         if (c.questions.some((q) => q.id === editingFocusQuestionId)) {
-          setCollapsedCategories((prev) => ({ ...prev, [c.id]: false }));
+          setExpandedCategories((prev) => ({ ...prev, [c.id]: true }));
         }
       }
     }
@@ -51,10 +54,10 @@ export function EditorPage() {
       setEditingFocusQuestion(null);
     }, 100);
     return () => window.clearTimeout(timer);
-  }, [editingFocusQuestionId, setEditingFocusQuestion, bank.rounds]);
+  }, [editingFocusQuestionId, setEditingFocusQuestion, bank.rounds, bank.finalJeopardy]);
 
   const toggleCategoryCollapse = (catId: string) => {
-    setCollapsedCategories((prev) => ({ ...prev, [catId]: !prev[catId] }));
+    setExpandedCategories((prev) => ({ ...prev, [catId]: !prev[catId] }));
   };
 
   const setAllCategoriesCollapsed = (collapsed: boolean) => {
@@ -62,9 +65,10 @@ export function EditorPage() {
     if (!rd) return;
     const next: Record<string, boolean> = {};
     rd.categories.forEach((c) => {
-      next[c.id] = collapsed;
+      next[c.id] = !collapsed;
     });
-    setCollapsedCategories((prev) => ({ ...prev, ...next }));
+    setExpandedCategories((prev) => ({ ...prev, ...next }));
+    setFinalExpanded(!collapsed);
   };
 
   const roundIndex = bank.rounds.findIndex((r) => r.roundNumber === activeRound);
@@ -377,7 +381,7 @@ export function EditorPage() {
 
         {/* Category editors */}
         {currentRound?.categories.map((cat) => {
-          const isCollapsed = Boolean(collapsedCategories[cat.id]);
+          const isCollapsed = !expandedCategories[cat.id];
           const ddCount = cat.questions.filter((q) => q.dailyDouble).length;
           return (
           <div key={cat.id} className="card">
@@ -496,55 +500,77 @@ export function EditorPage() {
 
         {/* Final Jeopardy Editor */}
         {bank.config.includeFinal && bank.finalJeopardy && (
-          <div className="card">
-            <h2 className="card-title">Final Jeopardy</h2>
-            <div className="field" style={{ marginBottom: '0.65rem' }}>
-              <label>Category</label>
-              <input
-                type="text"
-                value={bank.finalJeopardy.category}
-                onChange={(e) =>
-                  updateBank((b) => ({
-                    ...b,
-                    finalJeopardy: b.finalJeopardy
-                      ? { ...b.finalJeopardy, category: e.target.value }
-                      : null,
-                  }))
-                }
-              />
+          <div className="card" id={`edit-q-${bank.finalJeopardy.id}`}>
+            <div className="row space-between" style={{ marginBottom: finalExpanded ? '0.75rem' : 0 }}>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => setFinalExpanded((v) => !v)}
+                aria-expanded={finalExpanded}
+                aria-label={finalExpanded ? 'Collapse Final Jeopardy' : 'Expand Final Jeopardy'}
+                style={{ minWidth: 36, fontSize: '1rem' }}
+              >
+                {finalExpanded ? '▾' : '▸'}
+              </button>
+              <h2 className="card-title" style={{ margin: 0, flex: 1 }}>
+                Final Jeopardy
+              </h2>
+              <span className="muted" style={{ fontSize: '0.82rem' }}>
+                {bank.finalJeopardy.category || 'Untitled'}
+              </span>
             </div>
-            <div className="form-grid">
-              <div className="field">
-                <label>Question (Clue)</label>
-                <textarea
-                  rows={3}
-                  value={bank.finalJeopardy.question}
-                  onChange={(e) =>
-                    updateBank((b) => ({
-                      ...b,
-                      finalJeopardy: b.finalJeopardy
-                        ? { ...b.finalJeopardy, question: e.target.value }
-                        : null,
-                    }))
-                  }
-                />
-              </div>
-              <div className="field">
-                <label>Answer</label>
-                <textarea
-                  rows={3}
-                  value={bank.finalJeopardy.answer}
-                  onChange={(e) =>
-                    updateBank((b) => ({
-                      ...b,
-                      finalJeopardy: b.finalJeopardy
-                        ? { ...b.finalJeopardy, answer: e.target.value }
-                        : null,
-                    }))
-                  }
-                />
-              </div>
-            </div>
+
+            {finalExpanded && (
+              <>
+                <div className="field" style={{ marginBottom: '0.65rem' }}>
+                  <label>Category</label>
+                  <input
+                    type="text"
+                    value={bank.finalJeopardy.category}
+                    onChange={(e) =>
+                      updateBank((b) => ({
+                        ...b,
+                        finalJeopardy: b.finalJeopardy
+                          ? { ...b.finalJeopardy, category: e.target.value }
+                          : null,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="form-grid">
+                  <div className="field">
+                    <label>Question (Clue)</label>
+                    <textarea
+                      rows={3}
+                      value={bank.finalJeopardy.question}
+                      onChange={(e) =>
+                        updateBank((b) => ({
+                          ...b,
+                          finalJeopardy: b.finalJeopardy
+                            ? { ...b.finalJeopardy, question: e.target.value }
+                            : null,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Answer</label>
+                    <textarea
+                      rows={3}
+                      value={bank.finalJeopardy.answer}
+                      onChange={(e) =>
+                        updateBank((b) => ({
+                          ...b,
+                          finalJeopardy: b.finalJeopardy
+                            ? { ...b.finalJeopardy, answer: e.target.value }
+                            : null,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
