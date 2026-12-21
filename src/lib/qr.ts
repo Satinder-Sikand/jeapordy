@@ -1,7 +1,7 @@
 import LZString from 'lz-string';
 import type { QuestionBank } from '../types/game';
 
-export const QR_CHUNK_LIMIT = 1200;
+export const QR_CHUNK_LIMIT = 450;
 export const QR_CHUNK_PREFIX = 'JQR|';
 
 export interface ParsedQrChunk {

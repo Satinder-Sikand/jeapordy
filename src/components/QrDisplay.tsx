@@ -15,6 +15,7 @@ export function QrDisplay({ bank, onClose }: QrDisplayProps) {
   }, [bank]);
 
   const [index, setIndex] = useState(0);
+  const [autoCycle, setAutoCycle] = useState(false);
   const [dataUrl, setDataUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -23,11 +24,19 @@ export function QrDisplay({ bank, onClose }: QrDisplayProps) {
   const currentChunk = chunks[safeIndex] ?? '';
 
   useEffect(() => {
+    if (!autoCycle || chunks.length <= 1) return;
+    const id = window.setInterval(() => {
+      setIndex((i) => (i + 1) % chunks.length);
+    }, 1200);
+    return () => window.clearInterval(id);
+  }, [autoCycle, chunks.length]);
+
+  useEffect(() => {
     let active = true;
     setError(null);
     QRCode.toDataURL(currentChunk, {
-      width: 340,
-      margin: 2,
+      width: 380,
+      margin: 4,
       errorCorrectionLevel: 'M',
     })
       .then((url) => {
@@ -96,15 +105,28 @@ export function QrDisplay({ bank, onClose }: QrDisplayProps) {
               type="button"
               className="btn-secondary"
               disabled={safeIndex === 0}
-              onClick={() => setIndex((i) => Math.max(0, i - 1))}
+              onClick={() => {
+                setAutoCycle(false);
+                setIndex((i) => Math.max(0, i - 1));
+              }}
             >
               ← Prev
             </button>
             <button
               type="button"
+              className={autoCycle ? 'btn-wrong' : 'btn-secondary'}
+              onClick={() => setAutoCycle((on) => !on)}
+            >
+              {autoCycle ? 'Stop Auto-Cycle' : 'Auto-Cycle'}
+            </button>
+            <button
+              type="button"
               className="btn-primary"
               disabled={safeIndex >= chunks.length - 1}
-              onClick={() => setIndex((i) => Math.min(chunks.length - 1, i + 1))}
+              onClick={() => {
+                setAutoCycle(false);
+                setIndex((i) => Math.min(chunks.length - 1, i + 1));
+              }}
             >
               Next →
             </button>
